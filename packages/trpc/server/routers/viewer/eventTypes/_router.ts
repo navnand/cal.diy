@@ -36,6 +36,10 @@ export const eventTypesRouter = router({
 
     return result;
   }),
+  sharedWithMe: authedProcedure.query(async ({ ctx }) => {
+    const { sharedWithMeHandler } = await import("./sharedWithMe.handler");
+    return sharedWithMeHandler({ ctx });
+  }),
   getUserEventGroups: authedProcedure.input(ZEventTypeInputSchema).query(async ({ ctx, input }) => {
     const { getUserEventGroups } = await import("./getUserEventGroups.handler");
 

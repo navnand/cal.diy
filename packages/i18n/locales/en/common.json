@@ -4762,5 +4762,12 @@
   "shared_page_needs_anyone_or_everyone": "Choose whether anyone or everyone has to be free.",
   "shared_page_duplicate_people": "Each person can only be on the page once.",
   "shared_page_unknown_person": "Someone on the list can't be found or is locked.",
+  "shared_with_me": "Shared with me",
+  "shared_with_me_my_events": "My events",
+  "shared_with_me_none": "You're not on anyone else's page",
+  "shared_with_me_description": "Pages other people own that you're on. Customers see a time when you're free, from your own working hours and calendars. Only the owner or an admin can change these pages.",
+  "shared_with_me_your_hours": "Your working hours",
+  "shared_with_me_owner": "Owner: {{name}}",
+  "shared_with_me_people": "People on this page:",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
