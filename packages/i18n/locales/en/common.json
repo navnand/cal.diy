@@ -4775,5 +4775,12 @@
   "change_owner_already_owner": "This person already owns the booking.",
   "change_owner_not_on_page": "This person isn't on the booking's page.",
   "change_owner_needs_app": "The new owner needs to connect the meeting app this booking uses first.",
+  "shared_with_me": "Shared with me",
+  "shared_with_me_my_events": "My events",
+  "shared_with_me_none": "You're not on anyone else's page",
+  "shared_with_me_description": "Pages other people own that you're on. Customers see a time when you're free, from your own working hours and calendars. Only the owner or an admin can change these pages.",
+  "shared_with_me_your_hours": "Your working hours",
+  "shared_with_me_owner": "Owner: {{name}}",
+  "shared_with_me_people": "People on this page:",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
