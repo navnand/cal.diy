@@ -5,6 +5,7 @@ import logger from "@calcom/lib/logger";
 import type { PrismaClient } from "@calcom/prisma";
 import { prisma } from "@calcom/prisma";
 import type { Prisma } from "@calcom/prisma/client";
+import { SchedulingType } from "@calcom/prisma/enums";
 import type { TrpcSessionUser } from "../../../types";
 import type { TGetEventTypesFromGroupSchema } from "./getByViewer.schema";
 import { mapEventType } from "./util";
@@ -51,7 +52,15 @@ export const getEventTypesFromGroup = async ({
   if (shouldListUserEvents || !teamId) {
     const baseQueryConditions = {
       teamId: null,
-      schedulingType: null,
+      // Personal events, including ones shared with other people (round robin or collective).
+      AND: [
+        {
+          OR: [
+            { schedulingType: null },
+            { schedulingType: { in: [SchedulingType.ROUND_ROBIN, SchedulingType.COLLECTIVE] } },
+          ],
+        },
+      ],
       ...(searchQuery ? { title: { contains: searchQuery, mode: "insensitive" as Prisma.QueryMode } } : {}),
     };
 
