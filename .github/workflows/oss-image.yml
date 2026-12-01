@@ -1,6 +1,6 @@
 # Branch oss: upstream cal.diy plus this workflow, oss.Dockerfile and small
 # source patches. A tag "oss/<version>-<commit>-oss<n>" (for example
-# oss/6.2.0-ae027bb70e69-oss1) checks that the branch's base on upstream main
+# oss/6.2.0-ae027bb70e69-oss1), or "-oss<n>-rc<m>" for a test build, checks that the branch's base on upstream main
 # is that commit, builds upstream's Dockerfile at the tagged commit, then
 # oss.Dockerfile on top, and pushes ghcr.io/<owner>/cal.diy:<version>-<commit>-oss<n>.
 name: oss image
@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#oss/}"
-          [[ "$version" =~ -oss[0-9]+$ ]] || { echo "::error::tag $GITHUB_REF_NAME doesn't end in -oss<n>"; exit 1; }
+          [[ "$version" =~ -oss[0-9]+(-rc[0-9]+)?$ ]] || { echo "::error::tag $GITHUB_REF_NAME doesn't end in -oss<n> or -oss<n>-rc<m>"; exit 1; }
           git fetch -q --no-tags https://github.com/calcom/cal.diy.git "+refs/heads/main:refs/remotes/upstream/main"
           upstream=$(git merge-base HEAD upstream/main)
           base="${version%-oss*}"
