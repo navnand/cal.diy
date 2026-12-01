@@ -5,7 +5,9 @@ import { BookingRepository } from "@calcom/features/bookings/repositories/Bookin
 import { getDefaultEvent } from "@calcom/features/eventtypes/lib/defaultEvents";
 import { getBrandingForEventType } from "@calcom/features/profile/lib/getBranding";
 import { shouldHideBrandingForEvent } from "@calcom/features/profile/lib/hideBranding";
+import { WEBAPP_URL } from "@calcom/lib/constants";
 import { parseRecurringEvent } from "@calcom/lib/isRecurringEvent";
+import { toShownMeetingUrl } from "@calcom/lib/joinLink";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import { maybeGetBookingUidFromSeat } from "@calcom/lib/server/maybeGetBookingUidFromSeat";
 import prisma from "@calcom/prisma";
@@ -112,6 +114,25 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   // probably fixable with json.stringify -> json.parse
   bookingInfo.startTime = (bookingInfo?.startTime as Date)?.toISOString() as unknown as Date;
   bookingInfo.endTime = (bookingInfo?.endTime as Date)?.toISOString() as unknown as Date;
+
+  // Shows the booking's join link in place of the meeting link when join links are on.
+  const bookingMetadata = bookingInfo.metadata;
+  if (
+    bookingMetadata &&
+    typeof bookingMetadata === "object" &&
+    !Array.isArray(bookingMetadata) &&
+    typeof bookingMetadata.videoCallUrl === "string"
+  ) {
+    bookingInfo.metadata = {
+      ...bookingMetadata,
+      videoCallUrl: toShownMeetingUrl({
+        meetingUrl: bookingMetadata.videoCallUrl,
+        uid: bookingInfo.uid,
+        joinLinkBase: process.env.JOIN_LINK_BASE,
+        webappUrl: WEBAPP_URL,
+      }),
+    };
+  }
 
   eventTypeRaw.users = eventTypeRaw.hosts?.length
     ? eventTypeRaw.hosts.map((host) => host.user)
