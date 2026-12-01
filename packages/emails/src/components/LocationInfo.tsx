@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 
 import { guessEventLocationType } from "@calcom/app-store/locations";
-import { getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
+import { getShownVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
 import type { CalendarEvent } from "@calcom/types/Calendar";
 
 import { Info } from "./Info";
@@ -16,7 +16,7 @@ export function LocationInfo(props: { calEvent: CalendarEvent; t: TFunction }) {
   let meetingUrl = location?.search(/^https?:/) !== -1 ? location : undefined;
 
   if (props.calEvent) {
-    meetingUrl = getVideoCallUrlFromCalEvent(props.calEvent) || meetingUrl;
+    meetingUrl = getShownVideoCallUrlFromCalEvent(props.calEvent) || meetingUrl;
   }
 
   const isPhone = location?.startsWith("+");

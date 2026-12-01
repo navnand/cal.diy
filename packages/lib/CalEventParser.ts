@@ -15,6 +15,7 @@ import type {
 
 import { WEBAPP_URL } from "./constants";
 import isSmsCalEmail from "./isSmsCalEmail";
+import { toShownMeetingUrl } from "./joinLink";
 import {
   buildPlatformCancelLink,
   buildPlatformRescheduleLink,
@@ -189,7 +190,7 @@ export const getLocation = (calEvent: {
   location?: string | null;
   uid?: string | null;
 }) => {
-  const meetingUrl = getVideoCallUrlFromCalEvent(calEvent);
+  const meetingUrl = getShownVideoCallUrlFromCalEvent(calEvent);
   if (meetingUrl) {
     return meetingUrl;
   }
@@ -644,6 +645,20 @@ export const getVideoCallUrlFromCalEvent = (calEvent: {
   }
   return "";
 };
+
+/** The meeting link as guests see it: the booking's join link when join links are on. */
+export const getShownVideoCallUrlFromCalEvent = (calEvent: {
+  videoCallData?: { type?: string; url?: string };
+  additionalInformation?: AdditionalInformation;
+  location?: string | null;
+  uid?: string | null;
+}): string =>
+  toShownMeetingUrl({
+    meetingUrl: getVideoCallUrlFromCalEvent(calEvent),
+    uid: calEvent.uid,
+    joinLinkBase: process.env.JOIN_LINK_BASE,
+    webappUrl: WEBAPP_URL,
+  });
 
 export const getVideoCallPassword = (videoCallData?: VideoCallData): string => {
   return isDailyVideoCall(videoCallData) ? "" : (videoCallData?.password ?? "");
