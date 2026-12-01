@@ -25,7 +25,10 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
   const people: Person[] = data.rows.filter((user) => !user.locked);
   const byId = new Map(people.map((person) => [person.id, person]));
   const onPage = hosts.map((host) => host.userId);
-  const notOnPage = people.filter((person) => !onPage.includes(person.id));
+  // The owner is on the page while it has nobody else, so they are only offered once removed.
+  const notOnPage = people.filter(
+    (person) => !onPage.includes(person.id) && !(onPage.length === 0 && person.id === ownerId)
+  );
 
   const setPeople = (userIds: number[], nextType: SchedulingType | null) => {
     const fixed = nextType === SchedulingType.COLLECTIVE;
