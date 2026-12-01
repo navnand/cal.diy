@@ -988,7 +988,7 @@ const InfiniteScrollMain = ({
     tabs.push({
       name: t("shared_with_me"),
       href: "/event-types?view=shared",
-      avatar: null,
+      avatar: "",
       "data-testid": "shared-with-me",
       matchFullPath: true,
     });
