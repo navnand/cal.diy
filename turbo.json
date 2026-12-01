@@ -274,6 +274,7 @@
     "API_ENV",
     "API_URL",
     "DATABASE_WRITE_URL",
+    "JOIN_LINK_BASE",
     "JWT_SECRET",
     "DOCS_URL",
     "DATABASE_READ_URL",
