@@ -19,6 +19,7 @@ import { showToast } from "@calcom/ui/components/toast";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import { AddGuestsDialog } from "@components/dialog/AddGuestsDialog";
 import { CancelBookingDialog } from "@components/dialog/CancelBookingDialog";
+import { ChangeOwnerDialog } from "@components/dialog/ChangeOwnerDialog";
 import { ChargeCardDialog } from "@components/dialog/ChargeCardDialog";
 import { EditLocationDialog } from "@components/dialog/EditLocationDialog";
 import { ReassignDialog } from "@components/dialog/ReassignDialog";
@@ -408,7 +409,14 @@ export function BookingActionsDropdown({
         setIsOpenDialog={setIsOpenRescheduleDialog}
         bookingUid={booking.uid}
       />
-      {isOpenReassignDialog && (
+      {isOpenReassignDialog && !booking.eventType?.team?.id && booking.eventType?.parentId == null && (
+        <ChangeOwnerDialog
+          isOpenDialog={isOpenReassignDialog}
+          setIsOpenDialog={setIsOpenReassignDialog}
+          bookingUid={booking.uid}
+        />
+      )}
+      {isOpenReassignDialog && (booking.eventType?.team?.id || booking.eventType?.parentId != null) && (
         <ReassignDialog
           isOpenDialog={isOpenReassignDialog}
           setIsOpenDialog={setIsOpenReassignDialog}
