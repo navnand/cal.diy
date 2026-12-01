@@ -431,6 +431,7 @@ export type TabMap = {
   recurring: React.ReactNode;
   setup: React.ReactNode;
   team?: React.ReactNode;
+  people?: React.ReactNode;
   webhooks?: React.ReactNode;
   payments?: React.ReactNode;
 };
