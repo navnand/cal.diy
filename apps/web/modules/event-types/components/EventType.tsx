@@ -32,6 +32,7 @@ const tabs = [
   "setup",
   "availability",
   "team",
+  "people",
   "limits",
   "advanced",
   "instant",

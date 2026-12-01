@@ -47,6 +47,8 @@ const EventAvailabilityTab = dynamic(() =>
 
 const EventTeamAssignmentTab = dynamic(() => Promise.resolve((_props: Record<string, unknown>) => null));
 
+const EventPeopleTab = dynamic(() => import("./tabs/people/EventPeopleTab"));
+
 const EventLimitsTab = dynamic(() => import("./tabs/limits/EventLimitsTabWebWrapper").then((mod) => mod));
 
 const EventAdvancedTab = dynamic(() => import("./tabs/advanced/EventAdvancedWebWrapper").then((mod) => mod));
@@ -206,6 +208,7 @@ const EventTypeWeb = ({
         eventType={eventType}
       />
     ),
+    people: <EventPeopleTab ownerId={eventType.userId ?? null} />,
     limits: <EventLimitsTab eventType={eventType} />,
     advanced: (
       <EventAdvancedTab
@@ -282,6 +285,7 @@ const EventTypeWeb = ({
         "setup",
         "availability",
         "team",
+        "people",
         "limits",
         "advanced",
         "recurring",

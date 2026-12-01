@@ -111,6 +111,14 @@ export const useTabsNavigations = ({
         }`,
         "data-testid": "assignment",
       });
+    } else {
+      navigation.splice(2, 0, {
+        name: t("shared_page_people"),
+        href: `/event-types/${eventTypeId}?tabName=people`,
+        icon: "users",
+        info: t("shared_page_people_tab_info"),
+        "data-testid": "people",
+      });
     }
     const showInstant = !(isManagedEventType || isChildrenManagedEventType);
     if (showInstant) {
