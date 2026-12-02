@@ -3,6 +3,8 @@ import { DailyLocationType } from "@calcom/app-store/constants";
 import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils";
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
 import { getSharedPageHostsProblem } from "@calcom/features/eventtypes/lib/sharedPageHosts";
+import { checkPageLogo } from "@calcom/features/eventtypes/lib/pageProfile";
+import { uploadEventTypeLogo } from "@calcom/lib/server/avatar";
 import { HashedLinkRepository } from "@calcom/features/hashedLink/lib/repository/HashedLinkRepository";
 import { HashedLinkService } from "@calcom/features/hashedLink/lib/service/HashedLinkService";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
@@ -621,6 +623,16 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     // Workflows feature removed - always disallow disabling standard emails
     input.metadata.disableStandardEmails.confirmation.host = false;
     input.metadata.disableStandardEmails.confirmation.attendee = false;
+  }
+
+  // A page logo arrives as an image; it is stored and replaced by its address.
+  const pageProfile = input.metadata?.pageProfile;
+  const logoCheck = checkPageLogo(pageProfile?.logo);
+  if (logoCheck === "bad") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "page_logo_not_an_image" });
+  }
+  if (logoCheck === "upload" && pageProfile?.logo) {
+    pageProfile.logo = await uploadEventTypeLogo({ eventTypeId: id, logo: pageProfile.logo });
   }
 
   const apps = eventTypeAppMetadataOptionalSchema.parse(input.metadata?.apps);

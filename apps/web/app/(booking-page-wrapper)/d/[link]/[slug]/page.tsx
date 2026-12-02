@@ -22,7 +22,7 @@ export const generateMetadata = async ({ params, searchParams }: _PageProps) => 
   return await _generateMetadata(
     (t) => `${rescheduleUid && !!booking ? t("reschedule") : ""} ${title} | ${profileName}`,
     (t) => `${rescheduleUid ? t("reschedule") : ""} ${title}`,
-    isBrandingHidden,
+    isBrandingHidden || eventData?.profile?.isPageProfile,
     undefined,
     `/d/${_params.link}/${_params.slug}`
   );

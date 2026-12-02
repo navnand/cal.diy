@@ -5,7 +5,8 @@ import type { BookerEvent } from "@calcom/features/bookings/types";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { getUserAvatarUrl } from "@calcom/lib/getAvatarUrl";
 import { SchedulingType } from "@calcom/prisma/enums";
-import { AvatarGroup } from "@calcom/ui/components/avatar";
+import { getPageInitials } from "@calcom/features/eventtypes/lib/pageProfile";
+import { Avatar, AvatarGroup } from "@calcom/ui/components/avatar";
 
 export interface EventMembersProps {
   /**
@@ -34,6 +35,23 @@ export const EventMembers = ({
   const isDynamic = !!(username && username.indexOf("+") > -1);
   const isEmbed = useIsEmbed();
   const isPlatform = useIsPlatform();
+
+  if (profile.isPageProfile && profile.name) {
+    return (
+      <>
+        <Avatar
+          size="md"
+          shape="square"
+          imageSrc={profile.image || null}
+          alt={profile.name}
+          fallback={
+            <span className="text-emphasis text-xs font-semibold">{getPageInitials(profile.name)}</span>
+          }
+        />
+        <p className="mt-2 font-semibold text-sm text-subtle">{profile.name}</p>
+      </>
+    );
+  }
 
   const showMembers = schedulingType !== SchedulingType.ROUND_ROBIN;
   const shownUsers = showMembers ? users : [];

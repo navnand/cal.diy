@@ -3,7 +3,10 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
-import { Select } from "@calcom/ui/components/form";
+import { Select, TextField } from "@calcom/ui/components/form";
+import { ImageUploader } from "@calcom/ui/components/image-uploader";
+import { Avatar } from "@calcom/ui/components/avatar";
+import { getPageInitials } from "@calcom/features/eventtypes/lib/pageProfile";
 import { RadioAreaGroup as RadioArea } from "@calcom/ui/components/radio";
 import { useFormContext } from "react-hook-form";
 
@@ -15,6 +18,8 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
   const form = useFormContext<FormValues>();
   const hosts = form.watch("hosts") ?? [];
   const schedulingType = form.watch("schedulingType");
+  const metadata = form.watch("metadata");
+  const pageProfile = metadata?.pageProfile ?? {};
   const { data, error, isPending } = trpc.viewer.admin.listPaginated.useQuery({ limit: 100 });
 
   if (error) {
@@ -41,6 +46,14 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
     }));
     form.setValue("hosts", nextHosts, { shouldDirty: true });
     form.setValue("schedulingType", userIds.length ? nextType : null, { shouldDirty: true });
+  };
+
+  const setPageProfile = (next: { name?: string; logo?: string }) => {
+    form.setValue(
+      "metadata",
+      { ...metadata, pageProfile: { ...pageProfile, ...next } },
+      { shouldDirty: true }
+    );
   };
 
   const add = (userId: number) => {
@@ -106,6 +119,50 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
           </RadioArea.Group>
         </div>
       )}
+
+      <div className="border-subtle space-y-4 rounded-lg border p-6">
+        <div>
+          <h2 className="text-emphasis text-base font-semibold">{t("page_profile_title")}</h2>
+          <p className="text-subtle mt-1 text-sm">{t("page_profile_description")}</p>
+        </div>
+        <div className="max-w-sm">
+          <TextField
+            label={t("page_profile_name")}
+            value={pageProfile.name ?? ""}
+            maxLength={80}
+            onChange={(event) => setPageProfile({ name: event.target.value })}
+          />
+        </div>
+        <div>
+          <p className="text-emphasis mb-2 text-sm font-medium">{t("page_profile_logo")}</p>
+          <div className="flex items-center gap-3">
+            <Avatar
+              size="mdLg"
+              shape="square"
+              imageSrc={pageProfile.logo || null}
+              alt={pageProfile.name || t("page_profile_logo")}
+              fallback={
+                <span className="text-emphasis text-sm font-semibold">
+                  {getPageInitials(pageProfile.name ?? "")}
+                </span>
+              }
+            />
+            <ImageUploader
+              target="logo"
+              id="page-logo-upload"
+              buttonMsg={t("page_profile_upload_logo")}
+              handleAvatarChange={(logo) => setPageProfile({ logo })}
+              imageSrc={pageProfile.logo || undefined}
+            />
+            {pageProfile.logo && (
+              <Button color="minimal" size="sm" onClick={() => setPageProfile({ logo: "" })}>
+                {t("remove")}
+              </Button>
+            )}
+          </div>
+          <p className="text-subtle mt-2 text-sm">{t("page_profile_logo_hint")}</p>
+        </div>
+      </div>
     </div>
   );
 };

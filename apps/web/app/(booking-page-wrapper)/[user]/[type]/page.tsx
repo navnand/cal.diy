@@ -41,21 +41,24 @@ export const generateMetadata = async ({ params, searchParams }: PageProps): Pro
   const rescheduleUid = booking?.uid;
   const profileName = eventData?.profile?.name ?? "";
   const title = eventData?.title ?? "";
+  // A page with its own name leaves out the app name and the people's names.
+  const isPageProfile = !!eventData?.profile?.isPageProfile;
   const meeting = {
     title,
     profile: { name: profileName, image: eventData?.profile.image },
-    users:
-      eventData?.subsetOfUsers.map((user) => ({
-        name: `${user.name}`,
-        username: `${user.username}`,
-      })) || [],
+    users: isPageProfile
+      ? []
+      : eventData?.subsetOfUsers.map((user) => ({
+          name: `${user.name}`,
+          username: `${user.username}`,
+        })) || [],
   };
   const decodedParams = decodeParams(await params);
   const metadata = await generateMeetingMetadata(
     meeting,
     (t) => `${rescheduleUid && !!booking ? t("reschedule") : ""} ${title} | ${profileName}`,
     (t) => `${rescheduleUid ? t("reschedule") : ""} ${title}`,
-    isBrandingHidden,
+    isBrandingHidden || isPageProfile,
     WEBAPP_URL,
     `/${decodedParams.user}/${decodedParams.type}`
   );
