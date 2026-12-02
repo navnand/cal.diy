@@ -127,6 +127,8 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
         </div>
         <div className="max-w-sm">
           <TextField
+            id="page-profile-name"
+            name="pageProfileName"
             label={t("page_profile_name")}
             value={pageProfile.name ?? ""}
             maxLength={80}
