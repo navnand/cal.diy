@@ -22,6 +22,7 @@ import type { EventResult, PartialReference } from "@calcom/types/EventManager";
 import { getAllCredentialsIncludeServiceAccountKey } from "../getAllCredentialsForUsersOnEvent/getAllCredentials";
 import { refreshCredentials } from "../getAllCredentialsForUsersOnEvent/refreshCredentials";
 import { getChangeOwnerProblem, getMissingMeetingApp } from "./changeOwnerChecks";
+import { getTitleForNewOwner } from "./changeOwnerTitle";
 
 const log = logger.getSubLogger({ prefix: ["changeBookingOwner"] });
 
@@ -105,7 +106,7 @@ export type ChangeBookingOwnerInput = {
 
 /**
  * Moves a round-robin booking to another person on its event: removes the old owner's calendar
- * event and meeting, makes new ones with the new owner's accounts, saves the booking, emails
+ * event and meeting, makes new ones with the new owner's accounts and name in the title, saves the booking, emails
  * both owners and sends BOOKING_REASSIGNED. Guests are not emailed.
  */
 export async function changeBookingOwner({
@@ -121,6 +122,7 @@ export async function changeBookingOwner({
   const extra = await prisma.booking.findUniqueOrThrow({
     where: { id: booking.id },
     select: {
+      responses: true,
       references: {
         where: { deleted: null },
         select: {
@@ -137,7 +139,14 @@ export async function changeBookingOwner({
         },
       },
       eventType: {
-        select: { teamId: true, schedulingType: true, metadata: true, hosts: { select: { userId: true } } },
+        select: {
+          teamId: true,
+          schedulingType: true,
+          metadata: true,
+          title: true,
+          eventName: true,
+          hosts: { select: { userId: true } },
+        },
       },
     },
   });
@@ -190,8 +199,25 @@ export async function changeBookingOwner({
   });
 
   const newOrganizer = await toPerson(newOwner);
+  const responses =
+    extra.responses && typeof extra.responses === "object" && !Array.isArray(extra.responses)
+      ? (extra.responses as Record<string, unknown>)
+      : null;
+  const title = extra.eventType
+    ? getTitleForNewOwner({
+        responses,
+        eventTitle: extra.eventType.title,
+        eventNameTemplate: extra.eventType.eventName,
+        location: booking.location,
+        startTime: booking.startTime,
+        endTime: booking.endTime,
+        hostName: newOwner.name,
+        t: newOrganizer.language.translate,
+      })
+    : booking.title;
   const newEvent: CalendarEvent = {
     ...oldEvent,
+    title,
     organizer: newOrganizer,
     destinationCalendar: newOwner.destinationCalendar ? [newOwner.destinationCalendar] : [],
     location: booking.location,
@@ -223,6 +249,7 @@ export async function changeBookingOwner({
     data: {
       userId: newOwner.id,
       userPrimaryEmail: newOwner.email,
+      title,
       destinationCalendarId: newOwner.destinationCalendar?.id ?? null,
       reassignById: actor?.id ?? null,
       reassignReason: reason,
@@ -265,7 +292,7 @@ export async function changeBookingOwner({
     uid: booking.uid,
     bookingId: booking.id,
     eventTypeId: booking.eventTypeId,
-    title: booking.title,
+    title,
     startTime: booking.startTime.toISOString(),
     endTime: booking.endTime.toISOString(),
     location: booking.location,
