@@ -21,5 +21,6 @@ export const getHandler = ({ ctx, input }: GetOptions) => {
     isTrpcCall: true,
     isUserOrganizationAdmin: !!ctx.user?.organization?.isOrgAdmin,
     userLocale: ctx.user.locale,
+    isAdmin: ctx.user.role === "ADMIN",
   });
 };

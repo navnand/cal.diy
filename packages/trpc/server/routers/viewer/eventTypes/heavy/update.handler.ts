@@ -2,6 +2,7 @@ import type { appDataSchemas } from "@calcom/app-store/apps.schemas.generated";
 import { DailyLocationType } from "@calcom/app-store/constants";
 import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils";
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
+import { isPageAddressEmail } from "@calcom/features/eventtypes/lib/pageAddress";
 import { getSharedPageHostsProblem } from "@calcom/features/eventtypes/lib/sharedPageHosts";
 import { checkPageLogo } from "@calcom/features/eventtypes/lib/pageProfile";
 import { uploadEventTypeLogo } from "@calcom/lib/server/avatar";
@@ -475,6 +476,12 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     });
     if (activeUsers.length !== hostUserIds.length) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "shared_page_unknown_person" });
+    }
+    const pageOwner = eventType.userId
+      ? await ctx.prisma.user.findUnique({ where: { id: eventType.userId }, select: { email: true } })
+      : null;
+    if (!hostUserIds.length && isPageAddressEmail(pageOwner?.email)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "page_address_needs_people" });
     }
     const pageUserIds = hostUserIds.length ? hostUserIds : eventType.userId ? [eventType.userId] : [];
     data.users = { set: pageUserIds.map((userId) => ({ id: userId })) };

@@ -16,6 +16,7 @@ import { ZGetHostsForAssignmentInputSchema } from "./getHostsForAssignment.schem
 import { ZGetHostsForAvailabilityInputSchema } from "./getHostsForAvailability.schema";
 import { ZGetHostsWithLocationOptionsInputSchema } from "./getHostsWithLocationOptions.schema";
 import { ZMassApplyHostLocationInputSchema } from "./massApplyHostLocation.schema";
+import { ZMakeCombinedPageInputSchema, ZSetPageAddressInputSchema } from "./pageAddress.schema";
 import { get } from "./procedures/get";
 import { ZSearchTeamMembersInputSchema } from "./searchTeamMembers.schema";
 import { createEventPbacProcedure } from "./util";
@@ -39,6 +40,14 @@ export const eventTypesRouter = router({
   sharedWithMe: authedProcedure.query(async ({ ctx }) => {
     const { sharedWithMeHandler } = await import("./sharedWithMe.handler");
     return sharedWithMeHandler({ ctx });
+  }),
+  makeCombinedPage: authedProcedure.input(ZMakeCombinedPageInputSchema).mutation(async ({ ctx, input }) => {
+    const { makeCombinedPageHandler } = await import("./pageAddress.handler");
+    return makeCombinedPageHandler({ ctx, input });
+  }),
+  setPageAddress: authedProcedure.input(ZSetPageAddressInputSchema).mutation(async ({ ctx, input }) => {
+    const { setPageAddressHandler } = await import("./pageAddress.handler");
+    return setPageAddressHandler({ ctx, input });
   }),
   getUserEventGroups: authedProcedure.input(ZEventTypeInputSchema).query(async ({ ctx, input }) => {
     const { getUserEventGroups } = await import("./getUserEventGroups.handler");

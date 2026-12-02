@@ -208,7 +208,14 @@ const EventTypeWeb = ({
         eventType={eventType}
       />
     ),
-    people: <EventPeopleTab ownerId={eventType.userId ?? null} />,
+    people: (
+      <EventPeopleTab
+        ownerId={eventType.userId ?? null}
+        eventTypeId={eventType.id}
+        pageAddress={eventType.pageAddress ?? null}
+        bookerUrl={eventType.bookerUrl}
+      />
+    ),
     limits: <EventLimitsTab eventType={eventType} />,
     advanced: (
       <EventAdvancedTab

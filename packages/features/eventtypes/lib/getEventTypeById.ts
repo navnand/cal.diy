@@ -4,6 +4,7 @@ import { getLocationGroupedOptions } from "@calcom/app-store/server";
 import { getEventTypeAppData } from "@calcom/app-store/utils";
 import { eventTypeMetaDataSchemaWithTypedApps } from "@calcom/app-store/zod-utils";
 import { getBookingFieldsWithSystemFields } from "@calcom/features/bookings/lib/getBookingFields";
+import { isPageAddressEmail } from "@calcom/features/eventtypes/lib/pageAddress";
 import { ownerFirst } from "@calcom/features/eventtypes/lib/sharedPageHosts";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
@@ -32,6 +33,8 @@ interface getEventTypeByIdProps {
   isUserOrganizationAdmin: boolean;
   currentOrganizationId: number | null;
   userLocale?: string | null;
+  /** An admin: may also open pages owned by an address account. */
+  isAdmin?: boolean;
 }
 
 export type EventType = Awaited<ReturnType<typeof getEventTypeById>>;
@@ -44,6 +47,7 @@ export const getEventTypeById = async ({
   isTrpcCall = false,
   isUserOrganizationAdmin,
   userLocale,
+  isAdmin = false,
 }: getEventTypeByIdProps) => {
   const userSelect = {
     name: true,
@@ -58,6 +62,7 @@ export const getEventTypeById = async ({
   } satisfies Prisma.UserSelect;
 
   const rawEventType = await getRawEventType({
+    isAdmin,
     userId,
     eventTypeId,
     isUserOrganizationAdmin,
@@ -73,7 +78,16 @@ export const getEventTypeById = async ({
     }
   }
 
-  const pageUsers = ownerFirst(rawEventType.users, rawEventType.userId);
+  const pageOwner =
+    !rawEventType.team && rawEventType.userId
+      ? await prisma.user.findUnique({ where: { id: rawEventType.userId }, select: userSelect })
+      : null;
+  const pageAddress = pageOwner && isPageAddressEmail(pageOwner.email) ? pageOwner.username : null;
+  // A combined page's owner is its address account, which isn't one of its people.
+  const pageUsers = ownerFirst(
+    pageAddress && pageOwner ? [pageOwner, ...rawEventType.users] : rawEventType.users,
+    rawEventType.userId
+  );
   const { locations, metadata, ...restEventType } = rawEventType;
   const newMetadata = eventTypeMetaDataSchemaWithTypedApps.parse(metadata || {}) || {};
   const apps = newMetadata?.apps || {};
@@ -192,7 +206,7 @@ export const getEventTypeById = async ({
 
   const t = await getTranslation(userLocale ?? currentUser?.locale ?? "en", "common");
 
-  if (!currentUser?.id && !eventType.teamId) {
+  if (!currentUser?.id && !eventType.teamId && !(isAdmin && pageAddress)) {
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "Could not find user or team",
@@ -218,6 +232,7 @@ export const getEventTypeById = async ({
 
   const isOrgTeamEvent = !!eventType?.teamId && !!eventType.team?.parentId;
   const eventTypeObject = Object.assign({}, eventType, {
+    pageAddress,
     users: eventTypeUsers,
     periodStartDate: eventType.periodStartDate?.toString() ?? null,
     periodEndDate: eventType.periodEndDate?.toString() ?? null,
@@ -269,6 +284,7 @@ export const getEventTypeById = async ({
 };
 
 export async function getRawEventType({
+  isAdmin,
   userId,
   eventTypeId,
   isUserOrganizationAdmin,
@@ -296,6 +312,7 @@ export async function getRawEventType({
   return await eventTypeRepo.findById({
     id: eventTypeId,
     userId,
+    includeCombinedPages: isAdmin,
   });
 }
 
