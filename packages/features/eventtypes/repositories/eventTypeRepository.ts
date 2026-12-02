@@ -1,3 +1,4 @@
+import { PAGE_ADDRESS_EMAIL_DOMAIN } from "@calcom/features/eventtypes/lib/pageAddress";
 import type { IEventTypesRepository } from "@calcom/features/eventtypes/eventtypes.repository.interface";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 import { LookupTarget, ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
@@ -542,7 +543,16 @@ export class EventTypeRepository implements IEventTypesRepository {
     });
   }
 
-  async findById({ id, userId }: { id: number; userId: number }) {
+  async findById({
+    id,
+    userId,
+    includeCombinedPages = false,
+  }: {
+    id: number;
+    userId: number;
+    /** Also finds pages owned by an address account (for admins). */
+    includeCombinedPages?: boolean;
+  }) {
     const userSelect = {
       name: true,
       avatarUrl: true,
@@ -811,6 +821,9 @@ export class EventTypeRepository implements IEventTypesRepository {
               {
                 userId: userId,
               },
+              ...(includeCombinedPages
+                ? [{ owner: { email: { endsWith: `@${PAGE_ADDRESS_EMAIL_DOMAIN}` } } }]
+                : []),
             ],
           },
           {

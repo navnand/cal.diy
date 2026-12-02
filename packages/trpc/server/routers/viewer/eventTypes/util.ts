@@ -1,3 +1,4 @@
+import { isPageAddressEmail } from "@calcom/features/eventtypes/lib/pageAddress";
 import type { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
@@ -45,6 +46,7 @@ export const eventOwnerProcedure = authedProcedure
             id: true,
           },
         },
+        owner: { select: { email: true } },
         team: {
           select: {
             members: {
@@ -69,6 +71,7 @@ export const eventOwnerProcedure = authedProcedure
 
         return isOwnerOrAdmin;
       }
+      if (ctx.user.role === "ADMIN" && isPageAddressEmail(event.owner?.email)) return true;
       return event.userId === ctx.user.id || event.users.find((user) => user.id === ctx.user.id);
     })();
 
@@ -126,6 +129,7 @@ export const createEventPbacProcedure = (
           id: true,
           userId: true,
           teamId: true,
+          owner: { select: { email: true } },
           users: {
             select: {
               id: true,
@@ -149,8 +153,13 @@ export const createEventPbacProcedure = (
 
       // Check if user has permission to access/modify this event
       if (!event.teamId) {
-        // Personal event - must be owner or assigned user
-        if (event.userId !== ctx.user.id && !event.users.find((user) => user.id === ctx.user.id)) {
+        // Personal event - must be owner or assigned user, or an admin on a combined page
+        const isAdminOnCombinedPage = ctx.user.role === "ADMIN" && isPageAddressEmail(event.owner?.email);
+        if (
+          !isAdminOnCombinedPage &&
+          event.userId !== ctx.user.id &&
+          !event.users.find((user) => user.id === ctx.user.id)
+        ) {
           throw new TRPCError({
             code: "FORBIDDEN",
             message: `Permission required: ${permission}`,

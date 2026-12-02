@@ -7,7 +7,7 @@ import { showToast } from "@calcom/ui/components/toast";
 
 type SharedPage = RouterOutputs["viewer"]["eventTypes"]["sharedWithMe"][number];
 
-/** Read-only list of other people's pages that the signed-in person is on. */
+/** Other people's pages that the signed-in person is on, and combined pages an admin can edit. */
 export const SharedWithMeList = ({ pages }: { pages: SharedPage[] }) => {
   const { t } = useLocale();
 
@@ -49,14 +49,23 @@ export const SharedWithMeList = ({ pages }: { pages: SharedPage[] }) => {
               </p>
               {page.url && <p className="text-subtle break-all text-sm">{page.url}</p>}
             </div>
-            {page.url && (
+            {(page.url || page.canEdit) && (
               <div className="flex gap-2">
-                <Button color="secondary" size="sm" onClick={() => page.url && copy(page.url)}>
-                  {t("copy_link")}
-                </Button>
-                <Button color="minimal" size="sm" href={page.url} target="_blank">
-                  {t("preview")}
-                </Button>
+                {page.canEdit && (
+                  <Button color="primary" size="sm" href={`/event-types/${page.id}?tabName=people`}>
+                    {t("edit")}
+                  </Button>
+                )}
+                {page.url && (
+                  <>
+                    <Button color="secondary" size="sm" onClick={() => page.url && copy(page.url)}>
+                      {t("copy_link")}
+                    </Button>
+                    <Button color="minimal" size="sm" href={page.url} target="_blank">
+                      {t("preview")}
+                    </Button>
+                  </>
+                )}
               </div>
             )}
           </li>

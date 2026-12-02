@@ -7,15 +7,28 @@ import { Select, TextField } from "@calcom/ui/components/form";
 import { ImageUploader } from "@calcom/ui/components/image-uploader";
 import { Avatar } from "@calcom/ui/components/avatar";
 import { getPageInitials } from "@calcom/features/eventtypes/lib/pageProfile";
+import { isPageAddressEmail } from "@calcom/features/eventtypes/lib/pageAddress";
+import { revalidateEventTypeEditPage } from "@calcom/web/app/(use-page-wrapper)/event-types/[type]/actions";
+import { showToast } from "@calcom/ui/components/toast";
+import { useState } from "react";
 import { RadioAreaGroup as RadioArea } from "@calcom/ui/components/radio";
 import { useFormContext } from "react-hook-form";
 
 type Person = { id: number; name: string | null; email: string; locked: boolean };
 
+type Props = {
+  ownerId: number | null;
+  eventTypeId: number;
+  /** Set when the page is a combined page owned by an address account. */
+  pageAddress: string | null;
+  bookerUrl: string;
+};
+
 /** People on a personal event: who it is shared with, and whether anyone or everyone must be free. */
-const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
+const EventPeopleTab = ({ ownerId, eventTypeId, pageAddress, bookerUrl }: Props) => {
   const { t } = useLocale();
   const form = useFormContext<FormValues>();
+  const slug = form.watch("slug");
   const hosts = form.watch("hosts") ?? [];
   const schedulingType = form.watch("schedulingType");
   const metadata = form.watch("metadata");
@@ -27,7 +40,7 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
   }
   if (isPending) return null;
 
-  const people: Person[] = data.rows.filter((user) => !user.locked);
+  const people: Person[] = data.rows.filter((user) => !user.locked && !isPageAddressEmail(user.email));
   const byId = new Map(people.map((person) => [person.id, person]));
   const onPage = hosts.map((host) => host.userId);
   // The owner is on the page while it has nobody else, so they are only offered once removed.
@@ -57,16 +70,27 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
   };
 
   const add = (userId: number) => {
-    const start = onPage.length ? onPage : ownerId && ownerId !== userId ? [ownerId] : [];
+    const start = onPage.length || pageAddress ? onPage : ownerId && ownerId !== userId ? [ownerId] : [];
     setPeople([...start, userId], schedulingType ?? SchedulingType.ROUND_ROBIN);
   };
   const remove = (userId: number) => {
     const rest = onPage.filter((id) => id !== userId);
+    if (pageAddress) {
+      if (rest.length) setPeople(rest, schedulingType ?? SchedulingType.ROUND_ROBIN);
+      else showToast(t("page_address_needs_people"), "error");
+      return;
+    }
     setPeople(rest.length > 1 ? rest : [], schedulingType ?? null);
   };
 
   return (
     <div className="space-y-6">
+      <PageAddressSection
+        eventTypeId={eventTypeId}
+        pageAddress={pageAddress}
+        slug={slug}
+        bookerUrl={bookerUrl}
+      />
       <div className="border-subtle rounded-lg border p-6">
         <h2 className="text-emphasis text-base font-semibold">{t("shared_page_people")}</h2>
         <p className="text-subtle mt-1 text-sm">{t("shared_page_people_description")}</p>
@@ -165,6 +189,110 @@ const EventPeopleTab = ({ ownerId }: { ownerId: number | null }) => {
           <p className="text-subtle mt-2 text-sm">{t("page_profile_logo_hint")}</p>
         </div>
       </div>
+    </div>
+  );
+};
+
+/** Makes a combined page at an address of its own, or moves a combined page to another address. */
+const PageAddressSection = ({
+  eventTypeId,
+  pageAddress,
+  slug,
+  bookerUrl,
+}: {
+  eventTypeId: number;
+  pageAddress: string | null;
+  slug: string;
+  bookerUrl: string;
+}) => {
+  const { t } = useLocale();
+  const [address, setAddress] = useState(pageAddress ?? "");
+  const [newSlug, setNewSlug] = useState(slug);
+  const onError = (error: { message: string }) => showToast(t(error.message), "error");
+  const makeCombined = trpc.viewer.eventTypes.makeCombinedPage.useMutation({
+    onSuccess: (page) => {
+      showToast(t("page_address_made", { address: `${page.address}/${page.slug}` }), "success");
+      window.location.assign(`/event-types/${page.id}?tabName=people`);
+    },
+    onError,
+  });
+  const move = trpc.viewer.eventTypes.setPageAddress.useMutation({
+    onSuccess: async () => {
+      await revalidateEventTypeEditPage(eventTypeId);
+      window.location.reload();
+    },
+    onError,
+  });
+  const host = bookerUrl.replace(/^https?:\/\//, "");
+
+  if (pageAddress) {
+    return (
+      <div className="border-subtle space-y-4 rounded-lg border p-6">
+        <div>
+          <h2 className="text-emphasis text-base font-semibold">{t("page_address_title")}</h2>
+          <p className="text-subtle mt-1 text-sm">{t("page_address_combined_description")}</p>
+          <p className="text-emphasis mt-2 break-all text-sm font-medium">
+            {host}/{pageAddress}/{slug}
+          </p>
+        </div>
+        <div className="flex max-w-md items-end gap-2">
+          <TextField
+            id="page-address"
+            name="pageAddress"
+            label={t("page_address_label")}
+            value={address}
+            maxLength={40}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <Button
+            color="secondary"
+            loading={move.isPending}
+            disabled={!address.trim() || address.trim().toLowerCase() === pageAddress}
+            onClick={() => move.mutate({ id: eventTypeId, address })}>
+            {t("page_address_move")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-subtle space-y-4 rounded-lg border p-6">
+      <div>
+        <h2 className="text-emphasis text-base font-semibold">{t("page_address_make_title")}</h2>
+        <p className="text-subtle mt-1 text-sm">{t("page_address_make_description")}</p>
+      </div>
+      <div className="flex max-w-xl flex-wrap items-end gap-2">
+        <TextField
+          id="page-address"
+          name="pageAddress"
+          label={t("page_address_label")}
+          placeholder="acme"
+          value={address}
+          maxLength={40}
+          onChange={(event) => setAddress(event.target.value)}
+        />
+        <TextField
+          id="page-address-slug"
+          name="pageAddressSlug"
+          label={t("page_address_slug_label")}
+          value={newSlug}
+          maxLength={100}
+          onChange={(event) => setNewSlug(event.target.value)}
+        />
+        <Button
+          color="secondary"
+          loading={makeCombined.isPending}
+          disabled={!address.trim() || !newSlug.trim()}
+          onClick={() => makeCombined.mutate({ id: eventTypeId, address, slug: newSlug })}>
+          {t("page_address_make")}
+        </Button>
+      </div>
+      {address.trim() && newSlug.trim() && (
+        <p className="text-subtle break-all text-sm">
+          {host}/{address.trim().toLowerCase()}/{newSlug.trim()}
+        </p>
+      )}
     </div>
   );
 };

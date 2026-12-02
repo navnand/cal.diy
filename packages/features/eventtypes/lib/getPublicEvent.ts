@@ -1,3 +1,4 @@
+import { PAGE_ADDRESS_EMAIL_DOMAIN } from "@calcom/features/eventtypes/lib/pageAddress";
 import process from "node:process";
 import { getPageProfile } from "@calcom/features/eventtypes/lib/pageProfile";
 import type { LocationObject } from "@calcom/app-store/locations";
@@ -408,6 +409,19 @@ export const getPublicEvent = async (
     };
   }
 
+  const personQuery = orgQuery
+    ? {
+        profiles: {
+          some: {
+            organization: orgQuery,
+            username: username,
+          },
+        },
+      }
+    : {
+        username,
+        profiles: { none: {} },
+      };
   const usersOrTeamQuery = isTeamEvent
     ? {
         team: {
@@ -417,27 +431,22 @@ export const getPublicEvent = async (
       }
     : {
         users: {
-          some: {
-            ...(orgQuery
-              ? {
-                  profiles: {
-                    some: {
-                      organization: orgQuery,
-                      username: username,
-                    },
-                  },
-                }
-              : {
-                  username,
-                  profiles: { none: {} },
-                }),
-          },
+          some: personQuery,
         },
+        // A combined page opens only at its own address.
+        NOT: { owner: { email: { endsWith: `@${PAGE_ADDRESS_EMAIL_DOMAIN}` } } },
         team: null,
       };
 
   // In case it's not a group event, it's either a single user or a team, and we query that data.
-  let event = await prisma.eventType.findFirst({
+  // A person's or address's own page comes first, then a page shared with them.
+  let event = isTeamEvent
+    ? null
+    : await prisma.eventType.findFirst({
+        where: { slug: eventSlug, teamId: null, owner: personQuery },
+        select: getPublicEventSelect(fetchAllUsers),
+      });
+  event ??= await prisma.eventType.findFirst({
     where: {
       slug: eventSlug,
       ...usersOrTeamQuery,
