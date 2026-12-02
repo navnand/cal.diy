@@ -26,6 +26,7 @@ import { RRule } from "rrule";
 
 import { AxiosLikeResponseToFetchResponse } from "../../_utils/oauth/AxiosLikeResponseToFetchResponse";
 import { CalendarAuth } from "./CalendarAuth";
+import { withGoogleRateLimitRetry } from "./rateLimitRetry";
 
 type FreeBusyArgs = { timeMin: string; timeMax: string; items: { id: string }[] };
 
@@ -281,12 +282,14 @@ class GoogleCalendarService implements Calendar {
           });
         }
       } else {
-        const eventResponse = await calendar.events.insert({
-          calendarId: selectedCalendar,
-          requestBody: payload,
-          conferenceDataVersion: 1,
-          sendUpdates: "none",
-        });
+        const eventResponse = await withGoogleRateLimitRetry(() =>
+          calendar.events.insert({
+            calendarId: selectedCalendar,
+            requestBody: payload,
+            conferenceDataVersion: 1,
+            sendUpdates: "none",
+          })
+        );
         event = eventResponse.data;
         if (event.recurrence) {
           if (event.recurrence.length > 0) {
@@ -297,26 +300,36 @@ class GoogleCalendarService implements Calendar {
       }
 
       if (event && event.id && event.hangoutLink) {
-        await calendar.events.patch({
-          // Update the same event but this time we know the hangout link
-          calendarId: selectedCalendar,
-          eventId: event.id || "",
-          requestBody: {
-            description: getRichDescription({
-              ...calEvent,
-              additionalInformation: { hangoutLink: event.hangoutLink },
-            }),
-            location: getLocation({
-              videoCallData: calEvent.videoCallData,
-              additionalInformation: {
-                ...calEvent.additionalInformation,
-                hangoutLink: event.hangoutLink,
-              },
-              location: calEvent.location,
-              uid: calEvent.uid,
-            }),
-          },
-        });
+        const hangoutLink = event.hangoutLink;
+        const eventId = event.id;
+        // The event already exists: a failed follow-up update must not lose its id.
+        await withGoogleRateLimitRetry(() =>
+          calendar.events.patch({
+            // Update the same event but this time we know the hangout link
+            calendarId: selectedCalendar,
+            eventId,
+            requestBody: {
+              description: getRichDescription({
+                ...calEvent,
+                additionalInformation: { hangoutLink },
+              }),
+              location: getLocation({
+                videoCallData: calEvent.videoCallData,
+                additionalInformation: {
+                  ...calEvent.additionalInformation,
+                  hangoutLink,
+                },
+                location: calEvent.location,
+                uid: calEvent.uid,
+              }),
+            },
+          })
+        ).catch((error) =>
+          this.log.warn(
+            "Couldn't add the meeting link to the google calendar event's description",
+            safeStringify({ error, selectedCalendar, credentialId })
+          )
+        );
       }
 
       return {
@@ -403,14 +416,16 @@ class GoogleCalendarService implements Calendar {
         : undefined) || "primary";
 
     try {
-      const evt = await calendar.events.update({
-        calendarId: selectedCalendar,
-        eventId: uid,
-        sendNotifications: true,
-        sendUpdates: "none",
-        requestBody: payload,
-        conferenceDataVersion: 1,
-      });
+      const evt = await withGoogleRateLimitRetry(() =>
+        calendar.events.update({
+          calendarId: selectedCalendar,
+          eventId: uid,
+          sendNotifications: true,
+          sendUpdates: "none",
+          requestBody: payload,
+          conferenceDataVersion: 1,
+        })
+      );
 
       this.log.debug("Updated Google Calendar Event", {
         startTime: evt?.data.start,
@@ -418,26 +433,35 @@ class GoogleCalendarService implements Calendar {
       });
 
       if (evt && evt.data.id && evt.data.hangoutLink && event.location === MeetLocationType) {
-        await calendar.events.patch({
-          // Update the same event but this time we know the hangout link
-          calendarId: selectedCalendar,
-          eventId: evt.data.id || "",
-          requestBody: {
-            description: getRichDescription({
-              ...event,
-              additionalInformation: { hangoutLink: evt.data.hangoutLink },
-            }),
-            location: getLocation({
-              videoCallData: event.videoCallData,
-              additionalInformation: {
-                ...event.additionalInformation,
-                hangoutLink: evt.data.hangoutLink,
-              },
-              location: event.location,
-              uid: event.uid,
-            }),
-          },
-        });
+        const hangoutLink = evt.data.hangoutLink;
+        const eventId = evt.data.id;
+        await withGoogleRateLimitRetry(() =>
+          calendar.events.patch({
+            // Update the same event but this time we know the hangout link
+            calendarId: selectedCalendar,
+            eventId,
+            requestBody: {
+              description: getRichDescription({
+                ...event,
+                additionalInformation: { hangoutLink },
+              }),
+              location: getLocation({
+                videoCallData: event.videoCallData,
+                additionalInformation: {
+                  ...event.additionalInformation,
+                  hangoutLink,
+                },
+                location: event.location,
+                uid: event.uid,
+              }),
+            },
+          })
+        ).catch((error) =>
+          this.log.warn(
+            "Couldn't add the meeting link to the google calendar event's description",
+            safeStringify({ error, selectedCalendar, uid })
+          )
+        );
         return {
           uid: "",
           ...evt.data,
@@ -467,12 +491,14 @@ class GoogleCalendarService implements Calendar {
     const selectedCalendar = externalCalendarId || "primary";
 
     try {
-      const event = await calendar.events.delete({
-        calendarId: selectedCalendar,
-        eventId: uid,
-        sendNotifications: false,
-        sendUpdates: "none",
-      });
+      const event = await withGoogleRateLimitRetry(() =>
+        calendar.events.delete({
+          calendarId: selectedCalendar,
+          eventId: uid,
+          sendNotifications: false,
+          sendUpdates: "none",
+        })
+      );
       return event?.data;
     } catch (error) {
       this.log.error(
