@@ -34,3 +34,11 @@ export function getSharedPageHostsProblem({
   }
   return null;
 }
+
+/**
+ * Returns the people on a page with its owner first, keeping the rest in order.
+ */
+export function ownerFirst<T extends { id: number }>(users: T[], ownerId: number | null): T[] {
+  const owner = users.find((user) => user.id === ownerId);
+  return owner ? [owner, ...users.filter((user) => user !== owner)] : users;
+}

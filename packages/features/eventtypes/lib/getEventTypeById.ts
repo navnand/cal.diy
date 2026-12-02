@@ -4,6 +4,7 @@ import { getLocationGroupedOptions } from "@calcom/app-store/server";
 import { getEventTypeAppData } from "@calcom/app-store/utils";
 import { eventTypeMetaDataSchemaWithTypedApps } from "@calcom/app-store/zod-utils";
 import { getBookingFieldsWithSystemFields } from "@calcom/features/bookings/lib/getBookingFields";
+import { ownerFirst } from "@calcom/features/eventtypes/lib/sharedPageHosts";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { WEBSITE_URL } from "@calcom/lib/constants";
@@ -72,6 +73,7 @@ export const getEventTypeById = async ({
     }
   }
 
+  const pageUsers = ownerFirst(rawEventType.users, rawEventType.userId);
   const { locations, metadata, ...restEventType } = rawEventType;
   const newMetadata = eventTypeMetaDataSchemaWithTypedApps.parse(metadata || {}) || {};
   const apps = newMetadata?.apps || {};
@@ -100,7 +102,7 @@ export const getEventTypeById = async ({
   }
 
   const eventTypeUsersWithUserProfile = [];
-  for (const eventTypeUser of rawEventType.users) {
+  for (const eventTypeUser of pageUsers) {
     eventTypeUsersWithUserProfile.push(
       await userRepo.enrichUserWithItsProfile({
         user: eventTypeUser,
@@ -120,9 +122,7 @@ export const getEventTypeById = async ({
   const eventType = {
     ...restEventType,
     schedule:
-      rawEventType.schedule?.id ||
-      (!rawEventType.team ? rawEventType.users[0]?.defaultScheduleId : null) ||
-      null,
+      rawEventType.schedule?.id || (!rawEventType.team ? pageUsers[0]?.defaultScheduleId : null) || null,
     restrictionScheduleId: rawEventType.restrictionScheduleId || null,
     restrictionScheduleName: rawEventType.restrictionSchedule?.name || null,
     useBookerTimezone: rawEventType.useBookerTimezone || false,
@@ -135,7 +135,7 @@ export const getEventTypeById = async ({
     locations: locations as unknown as LocationObject[],
     metadata: parsedMetaData,
     customInputs: parsedCustomInputs,
-    users: rawEventType.users,
+    users: pageUsers,
     bookerUrl: restEventType.team
       ? await getBookerBaseUrl(restEventType.team.parentId)
       : restEventType.owner
