@@ -969,6 +969,43 @@ describe("createEvent", () => {
 
     log.info("createEvent with hangoutLink patch test passed");
   });
+
+  test("keeps the created event when adding the meeting link to it fails", async () => {
+    const calendarService = BuildCalendarService(mockCredential);
+    setFullMockOAuthManagerRequest();
+    vi.spyOn(calendarService as any, "getReminderDuration").mockResolvedValue(null);
+
+    calendarMock.calendar_v3.Calendar().events.insert = vi.fn().mockResolvedValue({
+      data: { id: "created-event-id", hangoutLink: "https://meet.example.com/abc", iCalUID: "uid@example.com" },
+    });
+    const patchMock = vi.fn().mockRejectedValue(Object.assign(new Error("Backend Error"), { code: 500 }));
+    calendarMock.calendar_v3.Calendar().events.patch = patchMock;
+
+    const result = await calendarService.createEvent(
+      {
+        type: "demo",
+        uid: "booking-uid",
+        title: "Demo",
+        startTime: "2024-06-15T10:00:00Z",
+        endTime: "2024-06-15T10:30:00Z",
+        organizer: {
+          id: 1,
+          name: "Alex",
+          email: "alex@example.com",
+          timeZone: "UTC",
+          language: { translate: (...args: any[]) => args[0], locale: "en" },
+        },
+        attendees: [],
+        location: MeetLocationType,
+        iCalUID: "uid@example.com",
+      } as any,
+      mockCredential.id
+    );
+
+    expect(patchMock).toHaveBeenCalledTimes(1);
+    expect(result.id).toBe("created-event-id");
+    expect(result.additionalInfo.hangoutLink).toBe("https://meet.example.com/abc");
+  });
 });
 
 describe("updateEvent", () => {
