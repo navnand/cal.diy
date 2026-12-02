@@ -68,6 +68,7 @@ const TRIGGER_TO_BUILDER_CATEGORY: Record<WebhookTriggerEvents, BuilderCategory>
   [WebhookTriggerEvents.BOOKING_PAYMENT_INITIATED]: "booking",
   [WebhookTriggerEvents.BOOKING_PAID]: "booking",
   [WebhookTriggerEvents.BOOKING_NO_SHOW_UPDATED]: "booking",
+  [WebhookTriggerEvents.BOOKING_REASSIGNED]: "booking",
 
   // Form events (mapped to booking as fallback)
   [WebhookTriggerEvents.FORM_SUBMITTED]: "booking",

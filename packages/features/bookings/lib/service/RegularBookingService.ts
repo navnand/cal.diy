@@ -1005,6 +1005,15 @@ async function handler(
         hostGroups: eventType.hostGroups,
       });
 
+      // On a round-robin reschedule, keeps the booking with its current owner when they are free.
+      const currentOwnerId = originalRescheduledBooking?.userId;
+      if (currentOwnerId && eventType.schedulingType === SchedulingType.ROUND_ROBIN) {
+        for (const [groupId, pool] of Object.entries(luckyUserPools)) {
+          const currentOwner = pool.find((user) => user.id === currentOwnerId);
+          if (currentOwner) luckyUserPools[groupId] = [currentOwner];
+        }
+      }
+
       const notAvailableLuckyUsers: typeof users = [];
 
       tracingLogger.debug(

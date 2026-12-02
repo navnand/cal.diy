@@ -67,6 +67,7 @@ const WEBHOOK_TRIGGER_EVENTS_GROUPED_BY_APP_V2: Record<string, WebhookTriggerEve
       label: "after_guests_cal_video_no_show",
     },
     { value: WebhookTriggerEvents.WRONG_ASSIGNMENT_REPORT, label: "wrong_assignment_report" },
+    { value: WebhookTriggerEvents.BOOKING_REASSIGNED, label: "booking_reassigned" },
   ],
 } as const;
 
