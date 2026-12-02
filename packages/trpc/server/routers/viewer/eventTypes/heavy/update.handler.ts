@@ -2,6 +2,7 @@ import type { appDataSchemas } from "@calcom/app-store/apps.schemas.generated";
 import { DailyLocationType } from "@calcom/app-store/constants";
 import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils";
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
+import { getSharedPageHostsProblem } from "@calcom/features/eventtypes/lib/sharedPageHosts";
 import { HashedLinkRepository } from "@calcom/features/hashedLink/lib/repository/HashedLinkRepository";
 import { HashedLinkService } from "@calcom/features/hashedLink/lib/service/HashedLinkService";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
@@ -44,6 +45,7 @@ type User = {
   organizationId: number | null;
   email: SessionUser["email"];
   locale: string;
+  role?: SessionUser["role"];
 };
 
 type UpdateOptions = {
@@ -98,6 +100,8 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
   const eventType = await ctx.prisma.eventType.findUniqueOrThrow({
     where: { id },
     select: {
+      userId: true,
+      schedulingType: true,
       title: true,
       locations: true,
       description: true,
@@ -453,14 +457,37 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
 
   let hostLocationDeletions: { userId: number; eventTypeId: number }[] = [];
 
-  if (teamId && hosts) {
+  if (!teamId && hosts) {
+    // Personal event with several people: checks the list and keeps the event's users in step with it.
+    const hostUserIds = hosts.map((host) => host.userId);
+    const problem = getSharedPageHostsProblem({
+      isAdmin: ctx.user.role === "ADMIN",
+      ownerId: eventType.userId,
+      hostUserIds,
+      schedulingType: input.schedulingType === undefined ? eventType.schedulingType : input.schedulingType,
+    });
+    if (problem) throw new TRPCError({ code: problem.code, message: problem.message });
+    const activeUsers = await ctx.prisma.user.findMany({
+      where: { id: { in: hostUserIds }, locked: false },
+      select: { id: true },
+    });
+    if (activeUsers.length !== hostUserIds.length) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "shared_page_unknown_person" });
+    }
+    const pageUserIds = hostUserIds.length ? hostUserIds : eventType.userId ? [eventType.userId] : [];
+    data.users = { set: pageUserIds.map((userId) => ({ id: userId })) };
+  }
+
+  if (hosts && (teamId || eventType.userId)) {
     // check if all hosts can be assigned (memberships that have accepted invite)
-    const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
-    const teamMemberIdSet = new Set(teamMemberIds);
-    if (!hosts.every((host) => teamMemberIdSet.has(host.userId)) && !eventType.team?.parentId) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-      });
+    if (teamId) {
+      const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
+      const teamMemberIdSet = new Set(teamMemberIds);
+      if (!hosts.every((host) => teamMemberIdSet.has(host.userId)) && !eventType.team?.parentId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+        });
+      }
     }
 
     const oldHostsSet = new Set(eventType.hosts.map((oldHost) => oldHost.userId));

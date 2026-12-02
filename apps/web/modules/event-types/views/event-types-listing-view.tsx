@@ -46,6 +46,7 @@ import {
   type ProfileOption,
 } from "@calcom/web/modules/event-types/components/CreateEventTypeDialog";
 import { DuplicateDialog } from "@calcom/web/modules/event-types/components/DuplicateDialog";
+import { SharedWithMeList } from "@calcom/web/modules/event-types/components/SharedWithMeList";
 import { InfiniteSkeletonLoader } from "@calcom/web/modules/event-types/components/SkeletonLoader";
 import { SearchIcon } from "@coss/ui/icons";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
@@ -109,6 +110,7 @@ interface InfiniteTeamsTabProps {
 
 const querySchema = z.object({
   teamId: z.nullable(z.coerce.number()).optional().default(null),
+  view: z.enum(["shared"]).optional(),
 });
 
 const InfiniteTeamsTab: FC<InfiniteTeamsTabProps> = (props: InfiniteTeamsTabProps) => {
@@ -972,21 +974,36 @@ const InfiniteScrollMain = ({
 }) => {
   const searchParams = useSearchParams();
   const { data } = useTypedQuery(querySchema);
+  const { t } = useLocale();
+  const { data: sharedPages = [] } = trpc.viewer.eventTypes.sharedWithMe.useQuery();
+  const showShared = data.view === "shared";
   const tabs = eventTypeGroups.map((item) => ({
-    name: item.profile.name ?? "",
+    name: !item.teamId && sharedPages.length ? t("shared_with_me_my_events") : (item.profile.name ?? ""),
     href: item.teamId ? `/event-types?teamId=${item.teamId}` : "/event-types",
     avatar: item.profile.image,
     "data-testid": item.profile.name ?? "",
     matchFullPath: true,
   }));
+  if (sharedPages.length) {
+    tabs.push({
+      name: t("shared_with_me"),
+      href: "/event-types?view=shared",
+      avatar: "",
+      "data-testid": "shared-with-me",
+      matchFullPath: true,
+    });
+  }
 
   const activeEventTypeGroup =
     eventTypeGroups.filter((item) => item.teamId === data.teamId) ?? eventTypeGroups[0];
 
   return (
     <>
-      {eventTypeGroups.length > 1 && <HorizontalTabs tabs={tabs} />}
-      {eventTypeGroups.length >= 1 && <InfiniteTeamsTab activeEventTypeGroup={activeEventTypeGroup[0]} />}
+      {tabs.length > 1 && <HorizontalTabs tabs={tabs} />}
+      {showShared && <SharedWithMeList pages={sharedPages} />}
+      {!showShared && eventTypeGroups.length >= 1 && (
+        <InfiniteTeamsTab activeEventTypeGroup={activeEventTypeGroup[0]} />
+      )}
       {eventTypeGroups.length === 0 && <CreateFirstEventTypeView slug={profiles[0].slug ?? ""} />}
       <EventTypeEmbedDialog />
       {searchParams?.get("dialog") === "duplicate" && <DuplicateDialog />}
