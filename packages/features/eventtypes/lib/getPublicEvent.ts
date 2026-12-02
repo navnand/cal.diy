@@ -1,4 +1,5 @@
 import process from "node:process";
+import { getPageProfile } from "@calcom/features/eventtypes/lib/pageProfile";
 import type { LocationObject } from "@calcom/app-store/locations";
 import { privacyFilteredLocations } from "@calcom/app-store/locations";
 import { getAppFromSlug } from "@calcom/app-store/utils";
@@ -374,6 +375,7 @@ export const getPublicEvent = async (
         : undefined,
       locations: privacyFilteredLocations(locations),
       profile: {
+        isPageProfile: false,
         weekStart: users[0].weekStart,
         brandColor: users[0].brandColor,
         darkBrandColor: users[0].darkBrandColor,
@@ -632,16 +634,20 @@ export function getProfileFromEvent(event: GetProfileFromEventInput) {
   const weekStart = hosts?.[0]?.user?.weekStart || owner?.weekStart || "Monday";
   const eventMetaData = eventTypeMetaDataSchemaWithTypedApps.parse(event.metadata || {});
   const userMetaData = userMetadataSchema.parse(profile.metadata || {});
+  const pageProfile = team ? null : getPageProfile(event.metadata);
 
   return {
     username,
-    name: profile.name,
+    name: pageProfile ? pageProfile.name : profile.name,
+    isPageProfile: !!pageProfile,
     weekStart,
-    image: team
-      ? getOrgOrTeamAvatar(team)
-      : getUserAvatarUrl({
-          avatarUrl: nonTeamProfile?.avatarUrl,
-        }),
+    image: pageProfile
+      ? (pageProfile.logo ?? "")
+      : team
+        ? getOrgOrTeamAvatar(team)
+        : getUserAvatarUrl({
+            avatarUrl: nonTeamProfile?.avatarUrl,
+          }),
     brandColor: styleProfile.brandColor,
     darkBrandColor: styleProfile.darkBrandColor,
     theme: styleProfile.theme,

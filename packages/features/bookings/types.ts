@@ -26,7 +26,9 @@ type BookerEventUser = Pick<
   bookerUrl: string;
 };
 
-type BookerEventProfile = Pick<PublicEvent["profile"], "name" | "image" | "bookerLayouts">;
+type BookerEventProfile = Pick<PublicEvent["profile"], "name" | "image" | "bookerLayouts"> & {
+  isPageProfile?: boolean;
+};
 
 // Re-export Slots from the server-safe location
 export type { Slots };

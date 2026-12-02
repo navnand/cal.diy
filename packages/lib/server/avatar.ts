@@ -78,3 +78,12 @@ export const uploadLogo = async ({
 
   return `/api/avatar/${objectKey}.png`;
 };
+
+/** Stores a personal event type's logo in a row of its own, keyed by the negative event type id. */
+export const uploadEventTypeLogo = async ({
+  eventTypeId,
+  logo,
+}: {
+  eventTypeId: number;
+  logo: string;
+}): Promise<string> => uploadLogo({ teamId: -eventTypeId, logo });
