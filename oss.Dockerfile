@@ -1,6 +1,6 @@
 # Upstream's image with its Debian packages updated, three build-time
 # binaries removed (the depot CLI and the two esbuild binaries), and the
-# npm packages below replaced in place by their fixed versions.
+# npm packages below replaced by their fixed versions.
 ARG BASE
 FROM ${BASE}
 RUN apt-get update \
@@ -27,3 +27,13 @@ RUN set -e; cd /tmp; \
     swap websocket-extensions@0.2.0 /calcom/node_modules/websocket-extensions /calcom/apps/web/.next/standalone/node_modules/websocket-extensions; \
     swap websocket-driver@0.8.0 /calcom/node_modules/websocket-driver /calcom/apps/web/.next/standalone/node_modules/websocket-driver; \
     rm -rf /root/.npm
+# Replaces mongodb with a fixed major version, its own dependencies nested under it.
+RUN set -e; mkdir /tmp/m; cd /tmp/m; echo '{}' > package.json; \
+    npm install --silent --no-save --no-audit --no-fund --omit=peer --omit=optional --ignore-scripts mongodb@7.8.0; \
+    d=/calcom/node_modules/mongodb; \
+    [ -f "$d/package.json" ] || { echo "missing $d" >&2; exit 1; }; \
+    rm -rf "$d"; cp -R node_modules/mongodb "$d"; mkdir -p "$d/node_modules"; \
+    for p in node_modules/*; do [ "$p" = node_modules/mongodb ] || cp -R "$p" "$d/node_modules/"; done; \
+    cd /calcom; node -e "require('mongodb'); require('@boxyhq/saml-jackson')"; \
+    echo "$d -> $(node -p "require('$d/package.json').version")"; \
+    rm -rf /tmp/m /root/.npm
