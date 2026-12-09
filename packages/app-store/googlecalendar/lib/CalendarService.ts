@@ -75,6 +75,12 @@ const isGaxiosResponse = (error: unknown): error is GaxiosResponse<calendar_v3.S
   // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn not available in all build targets
   typeof error === "object" && !!error && Object.prototype.hasOwnProperty.call(error, "config");
 
+const isConflict = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: number | string; status?: number; response?: { status?: number } };
+  return Number(err.code ?? err.status ?? err.response?.status) === 409;
+};
+
 class GoogleCalendarService implements Calendar {
   private integrationName = "";
   private auth: CalendarAuth;
@@ -177,6 +183,45 @@ class GoogleCalendarService implements Calendar {
 
     return attendees;
   };
+
+  /** Inserts the event; if the calendar already has an event with its iCalUID, updates that event instead. */
+  private async insertOrReuseEvent(
+    calendar: calendar_v3.Calendar,
+    calendarId: string,
+    payload: calendar_v3.Schema$Event
+  ): Promise<calendar_v3.Schema$Event> {
+    try {
+      const inserted = await withGoogleRateLimitRetry(() =>
+        calendar.events.insert({
+          calendarId,
+          requestBody: payload,
+          conferenceDataVersion: 1,
+          sendUpdates: "none",
+        })
+      );
+      return inserted.data;
+    } catch (error) {
+      if (!payload.iCalUID || !isConflict(error)) throw error;
+      const iCalUID = payload.iCalUID;
+      const existing = await withGoogleRateLimitRetry(() =>
+        calendar.events.list({ calendarId, iCalUID, showDeleted: true, maxResults: 1 })
+      );
+      const eventId = existing.data.items?.[0]?.id;
+      if (!eventId) throw error;
+      this.log.warn("An event with this iCalUID already exists; updating it", safeStringify({ calendarId }));
+      const { iCalUID: _iCalUID, ...changes } = payload;
+      const patched = await withGoogleRateLimitRetry(() =>
+        calendar.events.patch({
+          calendarId,
+          eventId,
+          requestBody: { ...changes, status: "confirmed" },
+          conferenceDataVersion: 1,
+          sendUpdates: "none",
+        })
+      );
+      return patched.data;
+    }
+  }
 
   async createEvent(
     calEvent: CalendarServiceEvent,
@@ -282,15 +327,7 @@ class GoogleCalendarService implements Calendar {
           });
         }
       } else {
-        const eventResponse = await withGoogleRateLimitRetry(() =>
-          calendar.events.insert({
-            calendarId: selectedCalendar,
-            requestBody: payload,
-            conferenceDataVersion: 1,
-            sendUpdates: "none",
-          })
-        );
-        event = eventResponse.data;
+        event = await this.insertOrReuseEvent(calendar, selectedCalendar, payload);
         if (event.recurrence) {
           if (event.recurrence.length > 0) {
             recurringEventId = event.id;

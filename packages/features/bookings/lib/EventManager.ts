@@ -44,6 +44,28 @@ export const isDedicatedIntegration = (location: string): boolean => {
   return location !== MeetLocationType && location.includes("integrations:");
 };
 
+type CalendarReferenceKey = Pick<PartialReference, "type" | "credentialId">;
+
+/** True when two references point at the same calendar connection. */
+const isSameCalendar = (a: CalendarReferenceKey, b: CalendarReferenceKey) =>
+  a.type === b.type && (a.credentialId ?? null) === (b.credentialId ?? null);
+
+/** Copies references, filling empty calendar event ids with the ids of events created for them. */
+export const withCreatedCalendarEventIds = <T extends PartialReference>(
+  references: T[],
+  createdResults: Array<EventResult<NewCalendarEventType>>
+): T[] =>
+  references.map((reference) => {
+    if (!reference.type.includes("_calendar") || reference.uid) return reference;
+    const created = createdResults.find(
+      (result) =>
+        result.type === reference.type &&
+        (reference.credentialId == null || result.credentialId === reference.credentialId)
+    );
+    const eventId = created?.createdEvent?.id?.toString();
+    return eventId ? { ...reference, uid: eventId } : reference;
+  });
+
 interface HasId {
   id: number;
 }
@@ -672,6 +694,7 @@ export default class EventManager {
 
     const results: Array<EventResult<Event>> = [];
     const updatedBookingReferences: Array<PartialReference> = [];
+    const createdCalendarResults: Array<EventResult<NewCalendarEventType>> = [];
     const isLocationChanged = !!evt.location && !!booking.location && evt.location !== booking.location;
 
     let isDailyVideoRoomExpired = false;
@@ -744,7 +767,11 @@ export default class EventManager {
           // There was a case that booking didn't had any reference and we don't want to throw error on function
           if (bookingCalendarReference) {
             // Update all calendar events.
-            results.push(...(await this.updateAllCalendarEvents(evt, booking, newBookingId)));
+            const calendarResults = await this.updateAllCalendarEvents(evt, booking, newBookingId, {
+              createMissing: true,
+            });
+            results.push(...calendarResults);
+            createdCalendarResults.push(...calendarResults.filter((result) => !!result.createdEvent));
           }
         }
 
@@ -770,7 +797,9 @@ export default class EventManager {
 
     return {
       results,
-      referencesToCreate: shouldUpdateBookingReferences ? updatedBookingReferences : [...booking.references],
+      referencesToCreate: shouldUpdateBookingReferences
+        ? updatedBookingReferences
+        : withCreatedCalendarEventIds(booking.references, createdCalendarResults),
     };
   }
 
@@ -1100,7 +1129,8 @@ export default class EventManager {
   private async updateAllCalendarEvents(
     event: CalendarEvent,
     booking: PartialBooking,
-    newBookingId?: number
+    newBookingId?: number,
+    { createMissing = false }: { createMissing?: boolean } = {}
   ): Promise<Array<EventResult<NewCalendarEventType>>> {
     let calendarReference: PartialReference[] | undefined = undefined,
       credential;
@@ -1128,12 +1158,26 @@ export default class EventManager {
       }
       // process all calendar references
       let result = [];
+      const referencesWithEvent = calendarReference.filter((reference) => !!reference.uid);
       for (const reference of calendarReference) {
         const { uid: bookingRefUid, externalCalendarId: bookingExternalCalendarId } = reference;
+        // With createMissing, skip a reference without an event id when another one for the same calendar has one.
+        if (
+          createMissing &&
+          !bookingRefUid &&
+          referencesWithEvent.some((other) => isSameCalendar(other, reference))
+        ) {
+          continue;
+        }
         let calendarExternalId: string | null = null;
         if (bookingExternalCalendarId) {
           calendarExternalId = bookingExternalCalendarId;
         }
+        // With createMissing, creates the event when the reference has no event id to update.
+        const syncCalendarEvent = (calendarCredential: CredentialForCalendarService) =>
+          bookingRefUid || !createMissing || !calendarCredential
+            ? updateEvent(calendarCredential, event, bookingRefUid, calendarExternalId)
+            : createEvent(calendarCredential, event, calendarExternalId ?? undefined);
 
         if (reference.credentialId) {
           credential = this.calendarCredentials.filter(
@@ -1161,14 +1205,14 @@ export default class EventManager {
               };
             }
           }
-          result.push(updateEvent(credential, event, bookingRefUid, calendarExternalId));
+          result.push(syncCalendarEvent(credential));
         } else {
           const credentials = this.calendarCredentials.filter(
             (credential) => credential.type === reference?.type
           );
           for (const credential of credentials) {
             log.silly("updateAllCalendarEvents-credential", JSON.stringify({ credentials }));
-            result.push(updateEvent(credential, event, bookingRefUid, calendarExternalId));
+            result.push(syncCalendarEvent(credential));
           }
         }
       }
