@@ -976,7 +976,11 @@ describe("createEvent", () => {
     vi.spyOn(calendarService as any, "getReminderDuration").mockResolvedValue(null);
 
     calendarMock.calendar_v3.Calendar().events.insert = vi.fn().mockResolvedValue({
-      data: { id: "created-event-id", hangoutLink: "https://meet.example.com/abc", iCalUID: "uid@example.com" },
+      data: {
+        id: "created-event-id",
+        hangoutLink: "https://meet.example.com/abc",
+        iCalUID: "uid@example.com",
+      },
     });
     const patchMock = vi.fn().mockRejectedValue(Object.assign(new Error("Backend Error"), { code: 500 }));
     calendarMock.calendar_v3.Calendar().events.patch = patchMock;
@@ -1005,6 +1009,73 @@ describe("createEvent", () => {
     expect(patchMock).toHaveBeenCalledTimes(1);
     expect(result.id).toBe("created-event-id");
     expect(result.additionalInfo.hangoutLink).toBe("https://meet.example.com/abc");
+  });
+
+  const demoEvent = {
+    type: "demo",
+    uid: "booking-uid",
+    title: "Demo",
+    startTime: "2024-06-15T10:00:00Z",
+    endTime: "2024-06-15T10:30:00Z",
+    organizer: {
+      id: 1,
+      name: "Alex",
+      email: "alex@example.com",
+      timeZone: "UTC",
+      language: { translate: (...args: any[]) => args[0], locale: "en" },
+    },
+    attendees: [],
+    location: MeetLocationType,
+    iCalUID: "uid@example.com",
+  } as any;
+
+  test("updates the existing event when its iCalUID is already in the calendar", async () => {
+    const calendarService = BuildCalendarService(mockCredential);
+    setFullMockOAuthManagerRequest();
+    vi.spyOn(calendarService as any, "getReminderDuration").mockResolvedValue(null);
+
+    const insertMock = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error("The requested identifier already exists."), { code: 409 }));
+    const listMock = vi.fn().mockResolvedValue({ data: { items: [{ id: "existing-event-id" }] } });
+    const patchMock = vi.fn().mockResolvedValue({
+      data: {
+        id: "existing-event-id",
+        hangoutLink: "https://meet.example.com/xyz",
+        iCalUID: "uid@example.com",
+      },
+    });
+    const events = calendarMock.calendar_v3.Calendar().events;
+    events.insert = insertMock;
+    events.list = listMock;
+    events.patch = patchMock;
+
+    const result = await calendarService.createEvent(demoEvent, mockCredential.id);
+
+    expect(listMock).toHaveBeenCalledWith(
+      expect.objectContaining({ iCalUID: "uid@example.com", showDeleted: true })
+    );
+    const firstPatch = patchMock.mock.calls[0][0];
+    expect(firstPatch.eventId).toBe("existing-event-id");
+    expect(firstPatch.requestBody.status).toBe("confirmed");
+    expect(firstPatch.requestBody.iCalUID).toBeUndefined();
+    expect(firstPatch.requestBody.start.dateTime).toBe("2024-06-15T10:00:00Z");
+    expect(result.id).toBe("existing-event-id");
+    expect(result.additionalInfo.hangoutLink).toBe("https://meet.example.com/xyz");
+  });
+
+  test("still fails when the insert fails for another reason", async () => {
+    const calendarService = BuildCalendarService(mockCredential);
+    setFullMockOAuthManagerRequest();
+    vi.spyOn(calendarService as any, "getReminderDuration").mockResolvedValue(null);
+
+    const events = calendarMock.calendar_v3.Calendar().events;
+    events.insert = vi.fn().mockRejectedValue(Object.assign(new Error("Not Found"), { code: 404 }));
+    const listMock = vi.fn();
+    events.list = listMock;
+
+    await expect(calendarService.createEvent(demoEvent, mockCredential.id)).rejects.toThrow("Not Found");
+    expect(listMock).not.toHaveBeenCalled();
   });
 });
 
